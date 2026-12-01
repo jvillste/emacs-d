@@ -1584,7 +1584,7 @@ value string."
 
 (rg-define-search juvi-rg-project
   "Run ripgrep in current project searching for literal in all files."
-  :dir project
+  :dir (funcall juvi-project-root-path)
   :files "everything"
   :format literal
   :flags '("--context 1"))
@@ -1593,7 +1593,7 @@ value string."
 
 (rg-define-search juvi-rg-parent-project
   "Run ripgrep in current projects parent project searching for literal in all files."
-  :dir (file-name-concat (projectile-project-root) "../")
+  :dir (file-name-concat (funcall juvi-project-root-path) "../")
   :files "everything"
   :format literal
   :flags '("--context 1"))
@@ -2026,43 +2026,49 @@ process running; defaults to t when called interactively."
 
 ;; emacs
 
-
-(defun juvi-relative-path (root-files)
+(defun juvi-root-path (root-files)
   (if-let* ((file (buffer-file-name))
-            (root (cl-some (lambda (rf) (locate-dominating-file file rf)) root-files))
-            (relative (and root (file-relative-name file root))))
-      relative
+            (root (cl-some (lambda (rf)
+                             (locate-dominating-file file rf))
+                           root-files)))
+      root
     (user-error "None of the root files were found")))
 
-(defun juvi-clojure-project-root ()
-  (juvi-relative-path '("deps.edn" "project.clj")))
+(defun juvi-clojure-project-root-path ()
+  (juvi-root-path '("deps.edn" "project.clj")))
 
-(defun juvi-git-repository-root ()
-  (juvi-relative-path '(".git")))
+(defun juvi-git-repository-root-path ()
+  (juvi-root-path  '(".git")))
 
-(defvar juvi-project-root #'juvi-clojure-project-root
-  "Function that returns the current buffer file path relative to the project root.")
+(defvar juvi-project-root-path #'juvi-git-repository-root-path)
 
 (defun juvi-set-project-root-to-git-repository ()
-  "Make `juvi-project-root' return paths relative to the Git repository root."
   (interactive)
-  (setq juvi-project-root #'juvi-git-repository-root))
+  (setq juvi-project-root-path #'juvi-git-repository-root-path))
 
 (defun juvi-set-project-root-to-clojure-project ()
   (interactive)
-  (setq juvi-project-root #'juvi-clojure-project-root))
+  (setq juvi-project-root-path #'juvi-clojure-project-root-path))
+
+(defun juvi-git-repository-root-relative-path ()
+  (file-relative-name (buffer-file-name)
+                      (juvi-root-path  '(".git"))))
+
+(defun juvi-project-root-relative-path ()
+  (file-relative-name (buffer-file-name)
+                      (funcall juvi-project-root-path)))
 
 (defun juvi-put-project-root-relative-path-to-clipboard ()
   "Copy current buffer file path relative to the Git repository root to the kill ring."
   (interactive)
-  (when-let ((relative-path (funcall juvi-project-root)))
+  (when-let ((relative-path (juvi-project-root-relative-path)))
     (kill-new relative-path)
     (message "Copied: %s" relative-path)))
 
 (defun juvi-put-project-root-relative-path-and-line-number-to-clipboard ()
   "Copy current buffer file path relative to the Git repository root to the kill ring."
   (interactive)
-  (when-let ((relative-path (funcall juvi-project-root)))
+  (when-let ((relative-path (juvi-project-root-relative-path)))
     (let ((copied-value (concat relative-path ":" (number-to-string (line-number-at-pos)))))
       (kill-new copied-value)
       (message "Copied: %s" copied-value))))
