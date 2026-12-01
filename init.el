@@ -2034,24 +2034,35 @@ process running; defaults to t when called interactively."
       relative
     (user-error "None of the root files were found")))
 
-(defun juvi-put-relative-path-to-clipboard (root-files)
-  "Copy current buffer file path relative to the Git repository root to the kill ring."
+(defun juvi-clojure-project-root ()
+  (juvi-relative-path '("deps.edn" "project.clj")))
+
+(defun juvi-git-repository-root ()
+  (juvi-relative-path '(".git")))
+
+(defvar juvi-project-root #'juvi-clojure-project-root
+  "Function that returns the current buffer file path relative to the project root.")
+
+(defun juvi-set-project-root-to-git-repository ()
+  "Make `juvi-project-root' return paths relative to the Git repository root."
   (interactive)
-  (when-let ((relative-path (juvi-relative-path root-files)))
-    (kill-new relative-path)
-    (message "Copied: %s" relative-path)))
+  (setq juvi-project-root #'juvi-git-repository-root))
+
+(defun juvi-set-project-root-to-clojure-project ()
+  (interactive)
+  (setq juvi-project-root #'juvi-clojure-project-root))
 
 (defun juvi-put-project-root-relative-path-to-clipboard ()
   "Copy current buffer file path relative to the Git repository root to the kill ring."
   (interactive)
-  (when-let ((relative-path (juvi-relative-path '("deps.edn" "project.clj" ".git"))))
+  (when-let ((relative-path (funcall juvi-project-root)))
     (kill-new relative-path)
     (message "Copied: %s" relative-path)))
 
 (defun juvi-put-project-root-relative-path-and-line-number-to-clipboard ()
   "Copy current buffer file path relative to the Git repository root to the kill ring."
   (interactive)
-  (when-let ((relative-path (juvi-relative-path '("deps.edn" "project.clj" ".git"))))
+  (when-let ((relative-path (funcall juvi-project-root)))
     (let ((copied-value (concat relative-path ":" (number-to-string (line-number-at-pos)))))
       (kill-new copied-value)
       (message "Copied: %s" copied-value))))
